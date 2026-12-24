@@ -1,0 +1,39 @@
+name: Build yt-dlp Direct iOS IPA
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download Python framework
+        run: bash setup_python.sh
+
+      - name: Build unsigned iOS app
+        run: |
+          set -euo pipefail
+          xcodebuild -project YtDlDirect.xcodeproj -target YtDlDirect \
+            -configuration Release -sdk iphoneos \
+            -arch arm64 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" \
+            PRODUCT_BUNDLE_IDENTIFIER=com.tinwinko.ytdldirect \
+            CONFIGURATION_BUILD_DIR="$PWD/build/Release-iphoneos" build
+
+      - name: Package IPA
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ipa/Payload" output
+          cp -R build/Release-iphoneos/YtDlDirect.app "$RUNNER_TEMP/ipa/Payload/"
+          cd "$RUNNER_TEMP/ipa"
+          /usr/bin/zip -qry "$GITHUB_WORKSPACE/output/YtDlDirect.ipa" Payload
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: YtDlDirect-unsigned-IPA
+          path: output/YtDlDirect.ipa
+          if-no-files-found: error
